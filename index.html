@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
-  <!-- 只允許載入本站與 Google 登入的程式 -->
-  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src 'self' https://accounts.google.com/gsi/ https://oauth2.googleapis.com/revoke; frame-src https://accounts.google.com/gsi/; img-src 'self' data:">
+  <!-- 只允許載入本站的程式；登入用整頁跳轉到 Google，不載入 Google 的程式 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://oauth2.googleapis.com/revoke; img-src 'self' data:">
   <title>記帳｜個人記帳程式</title>
   <style>
     body { font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; line-height: 1.8; color: #222; }
@@ -50,9 +50,9 @@
     <p><a href="privacy.html">隱私權政策</a></p>
   </footer>
 
-  <script src="https://accounts.google.com/gsi/client" async></script>
   <!-- 與記帳網站共用同一個 Client ID 設定 -->
-  <script src="ledger/config.js?v=20261206-3"></script>
-  <script src="home.js?v=20261206-3"></script>
+  <script src="ledger/config.js?v=20261206-5"></script>
+  <script src="ledger/auth.js?v=20261206-5"></script>
+  <script src="home.js?v=20261206-5"></script>
 </body>
 </html>
