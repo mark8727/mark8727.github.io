@@ -108,10 +108,15 @@ async function handleLogin() {
   btn.disabled = true;
   msg.textContent = "讀取中…";
   try {
-    const SQL = await initSqlJs({ locateFile: (f) => SQL_WASM_BASE + f });
-    const buffer = isDevMode()
-      ? await downloadDev()
-      : await downloadFromDrive(getStoredToken() || await getAccessToken());
+    // 登入視窗必須在按下按鈕的當下就開啟，手機瀏覽器才不會擋掉；
+    // 所以先送出登入請求，再同時下載 sql.js，不能等 sql.js 下載完才登入
+    const bufferPromise = isDevMode()
+      ? downloadDev()
+      : (getStoredToken() ? Promise.resolve(getStoredToken()) : getAccessToken()).then(downloadFromDrive);
+    const [SQL, buffer] = await Promise.all([
+      initSqlJs({ locateFile: (f) => SQL_WASM_BASE + f }),
+      bufferPromise,
+    ]);
     db = new SQL.Database(new Uint8Array(buffer));
     showApp();
   } catch (err) {
