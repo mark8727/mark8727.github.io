@@ -101,6 +101,7 @@ select, input {
 .search-form .wide { grid-column: 1 / -1; }
 
 /* 數字卡 */
+.section-title { font-size: 15px; margin: 4px 0 8px; color: var(--text-2); }
 .stats { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 12px; }
 @media (min-width: 600px) { .stats { grid-template-columns: repeat(4, 1fr); } }
 .stat { background: var(--surface); border: 1px solid var(--border); border-radius: 12px; padding: 10px 12px; }

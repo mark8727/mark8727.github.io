@@ -6,7 +6,9 @@ const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 // 與 upload_backup.py 的 APP_PROPERTY 一致，用來找到資料庫檔案
 const DRIVE_QUERY = "appProperties has { key='ledger' and value='main' } and trashed = false";
 const SQL_WASM_BASE = "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/";
-const TYPES = ["支出", "收入", "內部轉帳", "現金提領", "待確認"];
+const TYPES = ["支出", "收入", "內部轉帳", "待確認"];
+// ATM 提領現金的分類（計入支出，轉帳不算）
+const CASH = "日常現金消費";
 
 let db = null;
 
@@ -137,19 +139,36 @@ function txListHtml(rows) {
     const meta = [r.date, r.source, r.category, r.note].filter(Boolean).map(esc).join("・");
     return `<div class="tx${pending ? " pending" : ""}">
       <div class="desc"><span class="badge">${esc(r.type)}</span>${esc(r.description)}</div>
-      <div class="amt${inflow ? " in" : ""}">${inflow ? "+" : "−"}${fmt(r.amount)}</div>
+      <div class="amt${inflow ? " in" : ""}">${inflow ? "+" : "−"}${fmt(Math.abs(r.amount))}</div>
       <div class="meta">${meta}</div>
     </div>`;
   }).join("");
 }
 
-/** 某帳單月份各類型的金額加總 */
+/** 某帳單月份的收入、支出與日常現金消費 */
 function monthTotals(month) {
-  const t = { 收入: 0, 支出: 0, 現金提領: 0 };
+  const t = { 收入: 0, 支出: 0 };
   for (const r of query("SELECT type, SUM(amount) AS s FROM transactions WHERE bill_month = ? GROUP BY type", [month])) {
     t[r.type] = r.s;
   }
+  t.cash = query(`SELECT COALESCE(SUM(amount), 0) AS s FROM transactions
+    WHERE bill_month = ? AND type = '支出' AND category = ?`, [month, CASH])[0].s;
   return t;
+}
+
+/** 資料中所有信用卡（來源名稱以「卡」結尾），新增其他卡也會自動出現 */
+function cardSources() {
+  return query("SELECT DISTINCT source FROM transactions WHERE source LIKE '%卡' ORDER BY source").map((r) => r.source);
+}
+
+/** 依條件加總各張信用卡的支出（where 為額外的 SQL 條件） */
+function cardTotals(where = "1 = 1", params = []) {
+  const totals = Object.fromEntries(cardSources().map((c) => [c, 0]));
+  for (const r of query(`SELECT source, SUM(amount) AS s FROM transactions
+      WHERE type = '支出' AND source LIKE '%卡' AND ${where} GROUP BY source`, params)) {
+    totals[r.source] = r.s;
+  }
+  return totals;
 }
 
 /** 每月固定項目（例如孝親費）在某月份是否已完成 */
@@ -183,8 +202,10 @@ function renderMonth(month) {
   const balance = t.收入 - t.支出;
   $("month-stats").innerHTML = statsHtml([
     ["收入", t.收入], ["支出", t.支出],
-    ["結餘", balance, balance >= 0 ? "positive" : ""], ["現金提領", t.現金提領],
+    ["結餘", balance, balance >= 0 ? "positive" : ""], [CASH, t.cash],
   ]);
+  // 各張信用卡本月消費
+  $("month-cards").innerHTML = statsHtml(Object.entries(cardTotals("bill_month = ?", [month])));
   $("month-categories").innerHTML = categoryBarsHtml(query(`SELECT category, SUM(amount) AS total, COUNT(*) AS cnt
     FROM transactions WHERE bill_month = ? AND type = '支出' GROUP BY category ORDER BY total DESC`, [month]));
 
@@ -203,8 +224,11 @@ function renderOverview() {
   const months = query(`SELECT bill_month AS m,
       SUM(CASE WHEN type = '收入' THEN amount ELSE 0 END) AS income,
       SUM(CASE WHEN type = '支出' THEN amount ELSE 0 END) AS expense,
-      SUM(CASE WHEN type = '現金提領' THEN amount ELSE 0 END) AS cash
-    FROM transactions GROUP BY bill_month ORDER BY bill_month`);
+      SUM(CASE WHEN type = '支出' AND category = ? THEN amount ELSE 0 END) AS cash
+    FROM transactions GROUP BY bill_month ORDER BY bill_month`, [CASH]);
+  // 各月各卡消費
+  const cards = cardSources();
+  for (const m of months) m.cards = cardTotals("bill_month = ?", [m.m]);
 
   // 收入、支出並排直條圖（同一個金額軸）
   const max = Math.max(1, ...months.flatMap((m) => [m.income, m.expense]));
@@ -221,10 +245,13 @@ function renderOverview() {
 
   // 各月彙總表（新的月份在上面），最後一列是合計
   const sum = (k) => months.reduce((s, m) => s + m[k], 0);
-  const row = (label, i, e, c) => `<tr><td>${esc(label)}</td><td>${fmt(i)}</td><td>${fmt(e)}</td><td>${fmt(i - e)}</td><td>${fmt(c)}</td></tr>`;
-  $("overview-table").innerHTML = `<thead><tr><th>帳單月份</th><th>收入</th><th>支出</th><th>結餘</th><th>現金提領</th></tr></thead>
-    <tbody>${[...months].reverse().map((m) => row(m.m, m.income, m.expense, m.cash)).join("")}</tbody>
-    <tfoot>${row("合計", sum("income"), sum("expense"), sum("cash"))}</tfoot>`;
+  const cardSum = (c) => months.reduce((s, m) => s + m.cards[c], 0);
+  const row = (label, i, e, cash, cardValues) => `<tr><td>${esc(label)}</td><td>${fmt(i)}</td><td>${fmt(e)}</td>
+    <td>${fmt(i - e)}</td><td>${fmt(cash)}</td>${cardValues.map((v) => `<td>${fmt(v)}</td>`).join("")}</tr>`;
+  $("overview-table").innerHTML = `<thead><tr><th>帳單月份</th><th>收入</th><th>支出</th><th>結餘</th>
+      <th>${CASH}</th>${cards.map((c) => `<th>${esc(c)}</th>`).join("")}</tr></thead>
+    <tbody>${[...months].reverse().map((m) => row(m.m, m.income, m.expense, m.cash, cards.map((c) => m.cards[c]))).join("")}</tbody>
+    <tfoot>${row("合計", sum("income"), sum("expense"), sum("cash"), cards.map(cardSum))}</tfoot>`;
 
   $("overview-categories").innerHTML = categoryBarsHtml(query(`SELECT category, SUM(amount) AS total, COUNT(*) AS cnt
     FROM transactions WHERE type = '支出' GROUP BY category ORDER BY total DESC`));
@@ -243,9 +270,13 @@ function renderSearch() {
     params.push(...Array(3).fill(`%${kw}%`));
   }
   const rows = query(`SELECT * FROM transactions WHERE ${where.join(" AND ")} ORDER BY date DESC, id DESC`, params);
-  const total = (type) => rows.filter((r) => r.type === type).reduce((s, r) => s + r.amount, 0);
+  const sumOf = (pred) => rows.filter(pred).reduce((s, r) => s + r.amount, 0);
+  const expense = (r) => r.type === "支出";
+  // 搜尋結果的合計：收支、日常現金消費、各卡消費
   $("search-stats").innerHTML = statsHtml([
-    ["筆數", rows.length], ["支出", total("支出")], ["收入", total("收入")], ["現金提領", total("現金提領")],
+    ["筆數", rows.length], ["支出", sumOf(expense)], ["收入", sumOf((r) => r.type === "收入")],
+    [CASH, sumOf((r) => expense(r) && r.category === CASH)],
+    ...cardSources().map((c) => [c, sumOf((r) => expense(r) && r.source === c)]),
   ]);
   $("search-list").innerHTML = txListHtml(rows);
 }
