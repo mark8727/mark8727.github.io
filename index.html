@@ -3,16 +3,38 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1">
+  <!-- 只允許載入本站與 Google 登入的程式 -->
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://accounts.google.com/gsi/client; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src 'self' https://accounts.google.com/gsi/ https://oauth2.googleapis.com/revoke; frame-src https://accounts.google.com/gsi/; img-src 'self' data:">
   <title>記帳｜個人記帳程式</title>
   <style>
     body { font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; line-height: 1.8; color: #222; }
     h1 { font-size: 1.6em; }
     a { color: #1a5fb4; }
+    .login { border: 1px solid #ddd; border-radius: 12px; padding: 20px; margin: 24px 0; text-align: center; }
+    .login button { font: inherit; font-size: 1.1em; padding: 10px 28px; border-radius: 8px; border: none; cursor: pointer; }
+    .primary { background: #1a5fb4; color: #fff; }
+    .primary:disabled { background: #9ab; cursor: default; }
+    .secondary { background: #eee; color: #222; margin-top: 8px; }
+    .muted { color: #666; font-size: .9em; }
   </style>
 </head>
 <body>
   <h1>記帳</h1>
   <p>「記帳」是一個僅供本網站擁有者本人使用的個人記帳程式，不對外提供服務，也不開放其他使用者註冊或使用。</p>
+
+  <!-- 登入區：登入前顯示登入按鈕，登入後顯示「記帳」按鈕 -->
+  <section class="login">
+    <div id="login-view">
+      <button id="login-btn" class="primary" type="button">使用 Google 登入</button>
+    </div>
+    <div id="menu-view" hidden>
+      <p>已登入</p>
+      <button id="ledger-btn" class="primary" type="button">記帳</button><br>
+      <button id="logout-btn" class="secondary" type="button">登出</button>
+    </div>
+    <p id="login-msg" class="muted" role="status"></p>
+  </section>
+
   <h2>功能</h2>
   <ul>
     <li>從擁有者本人的 Gmail 信箱讀取銀行寄送的電子帳單。</li>
@@ -20,5 +42,10 @@
     <li>將整理後的收支資料寫入擁有者本人 Google 雲端硬碟中的試算表。</li>
   </ul>
   <p><a href="privacy.html">隱私權政策</a></p>
+
+  <script src="https://accounts.google.com/gsi/client" async></script>
+  <!-- 與記帳網站共用同一個 Client ID 設定 -->
+  <script src="ledger/config.js?v=20261206-2"></script>
+  <script src="home.js?v=20261206-2"></script>
 </body>
 </html>
