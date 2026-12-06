@@ -2,7 +2,6 @@
 // 資料只存在這個分頁的記憶體裡，關掉頁面就清除。
 "use strict";
 
-const DRIVE_SCOPE = "https://www.googleapis.com/auth/drive.file";
 // 與 upload_backup.py 的 APP_PROPERTY 一致，用來找到資料庫檔案
 const DRIVE_QUERY = "appProperties has { key='ledger' and value='main' } and trashed = false";
 const SQL_WASM_BASE = "https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/";
@@ -44,40 +43,6 @@ function isDevMode() {
   return local && new URLSearchParams(location.search).has("dev");
 }
 
-// 首頁（../home.js）登入後暫存在這個分頁的權杖，與 home.js 的 TOKEN_KEY 一致
-const TOKEN_KEY = "ledger_token";
-
-/** 讀取首頁暫存且尚未過期的權杖（到期前 1 分鐘就不用），沒有就回傳 null */
-function getStoredToken() {
-  try {
-    const saved = JSON.parse(sessionStorage.getItem(TOKEN_KEY) || "null");
-    if (saved?.token && saved.expiresAt - 60 * 1000 > Date.now()) return saved.token;
-  } catch { /* 格式錯誤就當作沒有 */ }
-  sessionStorage.removeItem(TOKEN_KEY);
-  return null;
-}
-
-/** 用 Google 登入取得存取權杖（直接開這頁、沒有從首頁登入時使用） */
-function getAccessToken() {
-  return new Promise((resolve, reject) => {
-    if (!window.google?.accounts?.oauth2) {
-      reject(new Error("Google 登入元件尚未載入，請稍後再試"));
-      return;
-    }
-    const client = google.accounts.oauth2.initTokenClient({
-      client_id: window.LEDGER_CONFIG.clientId,
-      scope: DRIVE_SCOPE,
-      callback: (resp) => (resp.error ? reject(new Error(resp.error)) : resolve(resp.access_token)),
-      // 登入視窗被關閉或被瀏覽器擋住時，顯示看得懂的訊息
-      error_callback: (err) => reject(new Error({
-        popup_closed: "登入視窗已關閉",
-        popup_failed_to_open: "登入視窗被瀏覽器擋住，請允許此網站開啟彈出式視窗後再試",
-      }[err.type] || err.type)),
-    });
-    client.requestAccessToken({ prompt: "" });
-  });
-}
-
 /** 從雲端硬碟找到並下載資料庫檔案 */
 async function downloadFromDrive(token) {
   const headers = { Authorization: `Bearer ${token}` };
@@ -101,30 +66,37 @@ async function downloadDev() {
   return resp.arrayBuffer();
 }
 
-/** 登入按鈕：取得資料庫後顯示主畫面 */
-async function handleLogin() {
+/** 讀取資料庫並顯示主畫面（開發模式讀本機，否則用已登入的權杖讀雲端硬碟） */
+async function loadData(token) {
   const btn = $("login-btn");
   const msg = $("login-msg");
   btn.disabled = true;
   msg.textContent = "讀取中…";
   try {
-    // 登入視窗必須在按下按鈕的當下就開啟，手機瀏覽器才不會擋掉；
-    // 所以先送出登入請求，再同時下載 sql.js，不能等 sql.js 下載完才登入
-    const bufferPromise = isDevMode()
-      ? downloadDev()
-      : (getStoredToken() ? Promise.resolve(getStoredToken()) : getAccessToken()).then(downloadFromDrive);
     const [SQL, buffer] = await Promise.all([
       initSqlJs({ locateFile: (f) => SQL_WASM_BASE + f }),
-      bufferPromise,
+      isDevMode() ? downloadDev() : downloadFromDrive(token),
     ]);
     db = new SQL.Database(new Uint8Array(buffer));
     showApp();
   } catch (err) {
-    // 暫存的權杖失效（例如已被撤銷）時清掉，下次按登入改走 Google 登入
-    sessionStorage.removeItem(TOKEN_KEY);
+    // 權杖失效（例如已過期或被撤銷）時清掉，再按登入就會重新跳到 Google 登入
+    LedgerAuth.clearToken();
     msg.textContent = `無法讀取資料：${err.message}`;
     btn.disabled = false;
   }
+}
+
+/** 登入按鈕：已有權杖就直接讀取，沒有就整頁跳到 Google 登入，登入後會跳回這頁 */
+function handleLogin() {
+  const token = LedgerAuth.getToken();
+  if (isDevMode() || token) {
+    loadData(token);
+    return;
+  }
+  $("login-btn").disabled = true;
+  $("login-msg").textContent = "前往 Google 登入…";
+  LedgerAuth.login("/ledger/");
 }
 
 // ---------- 共用畫面元件 ----------
@@ -371,11 +343,13 @@ function showApp() {
   initTooltip();
 }
 
+// 從 Google 登入頁跳回來時，存下權杖並顯示錯誤訊息（如果有）
+if (!isDevMode()) $("login-msg").textContent = LedgerAuth.handleRedirect();
 // 尚未設定 Client ID 時提示（開發模式不需要）
 if (!window.LEDGER_CONFIG?.clientId && !isDevMode()) {
   $("login-msg").textContent = "尚未設定 Google Client ID（config.js）";
   $("login-btn").disabled = true;
 }
 $("login-btn").addEventListener("click", handleLogin);
-// 從首頁登入後進來：直接讀取資料，不用再按登入
-if (!isDevMode() && getStoredToken()) handleLogin();
+// 已登入（從首頁進來，或剛從 Google 登入頁跳回來）：直接讀取資料，不用再按登入
+if (!isDevMode() && LedgerAuth.getToken()) loadData(LedgerAuth.getToken());

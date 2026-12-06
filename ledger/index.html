@@ -4,11 +4,11 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <meta name="robots" content="noindex, nofollow">
-<!-- 只允許載入本站、Google 登入與 sql.js 的程式；資料只從 Google 雲端硬碟 API 讀取 -->
-<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/ https://cdnjs.cloudflare.com; frame-src https://accounts.google.com/gsi/; img-src 'self' data:">
+<!-- 只允許載入本站與 sql.js 的程式；資料只從 Google 雲端硬碟 API 讀取；登入用整頁跳轉到 Google，不載入 Google 的程式 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://www.googleapis.com https://cdnjs.cloudflare.com; img-src 'self' data:">
 <title>我的記帳</title>
 <!-- 檔名後的 ?v= 是版本號：每次更新網站檔案就改日期，手機才會重新下載，不會沿用快取的舊版 -->
-<link rel="stylesheet" href="style.css?v=20261206-4">
+<link rel="stylesheet" href="style.css?v=20261206-5">
 </head>
 <body>
 <header class="topbar">
@@ -96,8 +96,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/sql-wasm.js"
         integrity="sha384-DJiKBv+LC78e5InEB+MvFIAH079ynMK/ERTtFUCpDzXhH1Bht7aVfpg3yOVsuYl9"
         crossorigin="anonymous"></script>
-<script src="https://accounts.google.com/gsi/client" async></script>
-<script src="config.js?v=20261206-4"></script>
-<script src="app.js?v=20261206-4"></script>
+<script src="config.js?v=20261206-5"></script>
+<script src="auth.js?v=20261206-5"></script>
+<script src="app.js?v=20261206-5"></script>
 </body>
 </html>
