@@ -1,0 +1,102 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<!-- 只允許載入本站、Google 登入與 sql.js 的程式；資料只從 Google 雲端硬碟 API 讀取 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://accounts.google.com/gsi/client https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline' https://accounts.google.com/gsi/style; connect-src 'self' https://www.googleapis.com https://accounts.google.com/gsi/ https://cdnjs.cloudflare.com; frame-src https://accounts.google.com/gsi/; img-src 'self' data:">
+<title>我的記帳</title>
+<link rel="stylesheet" href="style.css">
+</head>
+<body>
+<header class="topbar">
+  <h1>我的記帳</h1>
+  <span id="updated" class="muted"></span>
+</header>
+
+<!-- 登入畫面：每次開啟都從雲端硬碟重新讀取，手機上不留資料 -->
+<section id="login-view" class="card login">
+  <p>點下方按鈕用 Google 帳號登入，讀取雲端硬碟上的記帳資料。</p>
+  <button id="login-btn" class="primary" type="button">使用 Google 登入</button>
+  <p id="login-msg" class="muted" role="status"></p>
+</section>
+
+<main id="app-view" hidden>
+  <!-- 提醒區：待確認項目、每月固定項目 -->
+  <section id="alerts"></section>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="month" aria-selected="true">每月收支</button>
+    <button type="button" role="tab" data-tab="overview" aria-selected="false">總表</button>
+    <button type="button" role="tab" data-tab="search" aria-selected="false">搜尋</button>
+  </nav>
+
+  <!-- 每月收支 -->
+  <section id="tab-month" class="tab-panel">
+    <div class="filters">
+      <label>帳單月份 <select id="month-select"></select></label>
+    </div>
+    <div id="month-stats" class="stats"></div>
+    <h2 class="section-title">各信用卡消費</h2>
+    <div id="month-cards" class="stats"></div>
+    <div class="card">
+      <h2>支出分類</h2>
+      <div id="month-categories"></div>
+    </div>
+    <div class="card">
+      <h2>每月固定項目</h2>
+      <div id="month-fixed"></div>
+    </div>
+    <div class="card">
+      <h2>明細</h2>
+      <div id="month-list"></div>
+    </div>
+  </section>
+
+  <!-- 總表 -->
+  <section id="tab-overview" class="tab-panel" hidden>
+    <div class="card">
+      <h2>每月收入與支出</h2>
+      <div class="legend">
+        <span><i class="swatch s-income"></i>收入</span>
+        <span><i class="swatch s-expense"></i>支出</span>
+      </div>
+      <div id="trend-chart" class="trend"></div>
+    </div>
+    <div class="card">
+      <h2>各月彙總</h2>
+      <div class="table-wrap"><table id="overview-table"></table></div>
+    </div>
+    <div class="card">
+      <h2>支出分類累計</h2>
+      <div id="overview-categories"></div>
+    </div>
+  </section>
+
+  <!-- 搜尋 -->
+  <section id="tab-search" class="tab-panel" hidden>
+    <form id="search-form" class="card search-form">
+      <label>起日 <input type="date" id="s-from"></label>
+      <label>迄日 <input type="date" id="s-to"></label>
+      <label>類型 <select id="s-type"></select></label>
+      <label>分類 <select id="s-category"></select></label>
+      <label class="wide">關鍵字 <input type="search" id="s-keyword" placeholder="店家、摘要或備註"></label>
+    </form>
+    <div id="search-stats" class="stats"></div>
+    <div class="card">
+      <div id="search-list"></div>
+    </div>
+  </section>
+</main>
+
+<div id="tooltip" class="tooltip" hidden></div>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/sql-wasm.js"
+        integrity="sha384-DJiKBv+LC78e5InEB+MvFIAH079ynMK/ERTtFUCpDzXhH1Bht7aVfpg3yOVsuYl9"
+        crossorigin="anonymous"></script>
+<script src="https://accounts.google.com/gsi/client" async></script>
+<script src="config.js"></script>
+<script src="app.js"></script>
+</body>
+</html>
