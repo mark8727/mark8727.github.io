@@ -44,7 +44,20 @@ function isDevMode() {
   return local && new URLSearchParams(location.search).has("dev");
 }
 
-/** 用 Google 登入取得存取權杖（每次開頁面都要登入一次） */
+// 首頁（../home.js）登入後暫存在這個分頁的權杖，與 home.js 的 TOKEN_KEY 一致
+const TOKEN_KEY = "ledger_token";
+
+/** 讀取首頁暫存且尚未過期的權杖（到期前 1 分鐘就不用），沒有就回傳 null */
+function getStoredToken() {
+  try {
+    const saved = JSON.parse(sessionStorage.getItem(TOKEN_KEY) || "null");
+    if (saved?.token && saved.expiresAt - 60 * 1000 > Date.now()) return saved.token;
+  } catch { /* 格式錯誤就當作沒有 */ }
+  sessionStorage.removeItem(TOKEN_KEY);
+  return null;
+}
+
+/** 用 Google 登入取得存取權杖（直接開這頁、沒有從首頁登入時使用） */
 function getAccessToken() {
   return new Promise((resolve, reject) => {
     if (!window.google?.accounts?.oauth2) {
@@ -96,10 +109,14 @@ async function handleLogin() {
   msg.textContent = "讀取中…";
   try {
     const SQL = await initSqlJs({ locateFile: (f) => SQL_WASM_BASE + f });
-    const buffer = isDevMode() ? await downloadDev() : await downloadFromDrive(await getAccessToken());
+    const buffer = isDevMode()
+      ? await downloadDev()
+      : await downloadFromDrive(getStoredToken() || await getAccessToken());
     db = new SQL.Database(new Uint8Array(buffer));
     showApp();
   } catch (err) {
+    // 暫存的權杖失效（例如已被撤銷）時清掉，下次按登入改走 Google 登入
+    sessionStorage.removeItem(TOKEN_KEY);
     msg.textContent = `無法讀取資料：${err.message}`;
     btn.disabled = false;
   }
@@ -355,3 +372,5 @@ if (!window.LEDGER_CONFIG?.clientId && !isDevMode()) {
   $("login-btn").disabled = true;
 }
 $("login-btn").addEventListener("click", handleLogin);
+// 從首頁登入後進來：直接讀取資料，不用再按登入
+if (!isDevMode() && getStoredToken()) handleLogin();
