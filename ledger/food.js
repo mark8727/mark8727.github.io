@@ -440,6 +440,7 @@ function placeCard(p, { index, open, fav, center }) {
         <button type="button" class="fav-btn" data-fav="${esc(id)}" aria-pressed="${isFav}" title="${isFav ? "移出我的最愛" : "加入我的最愛"}">${isFav ? "♥" : "♡"}</button>
       </div>
       ${metaParts.length ? `<div class="p-meta">${metaParts.join("・")}</div>` : ""}
+      ${p.formattedAddress ? `<div class="p-hours">📍 ${esc(p.formattedAddress)}</div>` : ""}
       ${openBadge || hours ? `<div class="p-hours">${openBadge}${esc(hours)}</div>` : ""}
       ${reviews}
       ${isFav ? `<div class="p-note"><span>${note ? `📝 ${esc(note)}` : ""}</span><button type="button" class="link-btn" data-note="${esc(id)}">${note ? "改備註" : "加備註"}</button></div>` : ""}
@@ -802,7 +803,7 @@ function showGate(msg, { loginLink = true } = {}) {
 
 async function main() {
   // 美食地圖只給登入後的本人使用（我的最愛也要用登入權杖存取雲端硬碟）
-  if (!isDevMode() && !LedgerAuth.getToken()) { showGate("請先登入 Mark的工具箱，再進入美食地圖。"); return; }
+  if (!isDevMode() && !LedgerAuth.getToken()) { showGate("請先登入 Mark的工具箱，再進入美食&停車地圖。"); return; }
   if (!cfg.mapsApiKey) { showGate("尚未設定 Google 地圖金鑰（config.js 的 mapsApiKey）。", { loginLink: false }); return; }
 
   $("food-view").hidden = false;
