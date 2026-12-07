@@ -5,7 +5,7 @@
   <meta name="viewport" content="width=device-width, initial-scale=1">
   <!-- 只允許載入本站的程式；登入用整頁跳轉到 Google，不載入 Google 的程式 -->
   <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self'; style-src 'self' 'unsafe-inline'; connect-src 'self' https://oauth2.googleapis.com/revoke; img-src 'self' data:">
-  <title>記帳｜個人記帳程式</title>
+  <title>Mark的工具箱</title>
   <style>
     body { font-family: "Microsoft JhengHei", "Noto Sans TC", sans-serif; max-width: 720px; margin: 40px auto; padding: 0 20px; line-height: 1.8; color: #222; }
     h1 { font-size: 1.6em; margin: 0 0 12px; }
@@ -23,9 +23,9 @@
   </style>
 </head>
 <body>
-  <!-- 登入區：登入前顯示登入按鈕，登入後顯示「記帳」按鈕 -->
+  <!-- 登入區：登入前顯示登入按鈕，登入後顯示「記帳」「美食地圖」按鈕 -->
   <section class="login">
-    <h1>記帳</h1>
+    <h1>Mark的工具箱</h1>
     <div id="login-view">
       <button id="login-btn" class="primary" type="button">使用 Google 登入</button>
     </div>
@@ -52,8 +52,8 @@
   </footer>
 
   <!-- 與記帳網站共用同一個 Client ID 設定 -->
-  <script src="ledger/config.js?v=20261208-3"></script>
-  <script src="ledger/auth.js?v=20261208-3"></script>
-  <script src="home.js?v=20261208-3"></script>
+  <script src="ledger/config.js?v=20261208-5"></script>
+  <script src="ledger/auth.js?v=20261208-5"></script>
+  <script src="home.js?v=20261208-5"></script>
 </body>
 </html>
