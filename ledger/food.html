@@ -1,0 +1,78 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<!-- 允許本站程式與 Google 地圖（Maps JavaScript API）需要的網域；清單依 Google 官方的 CSP 建議 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://*.googleapis.com https://*.gstatic.com *.google.com https://*.ggpht.com *.googleusercontent.com blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.googleapis.com https://*.gstatic.com *.google.com *.googleusercontent.com; connect-src 'self' https://*.googleapis.com *.google.com https://*.gstatic.com data: blob:; frame-src *.google.com; worker-src blob:">
+<title>美食地圖</title>
+<!-- 檔名後的 ?v= 是版本號：每次更新網站檔案就改日期，手機才會重新下載 -->
+<link rel="stylesheet" href="style.css?v=20261208-3">
+<link rel="stylesheet" href="food.css?v=20261208-3">
+</head>
+<body class="food-page">
+<header class="topbar">
+  <h1>美食地圖</h1>
+  <a href="./" class="muted">← 記帳</a>
+</header>
+
+<!-- 未登入時顯示：美食地圖只給登入後的本人使用 -->
+<section id="gate-view" class="card login" hidden>
+  <p id="gate-msg">請先登入記帳網站。</p>
+  <a class="primary-link" href="./">前往登入</a>
+</section>
+
+<main id="food-view" hidden>
+  <!-- 搜尋區域：輸入地名就把地圖移過去 -->
+  <form id="area-form" class="area-row">
+    <input type="search" id="area-input" placeholder="搜尋區域，例如：台中逢甲、信義區" enterkeyhint="search">
+    <button type="submit" class="ghost">移動</button>
+    <button type="button" id="gps-btn" class="ghost" title="目前位置">📍</button>
+  </form>
+
+  <!-- 類型：常用類型按鈕，也可以自己打關鍵字 -->
+  <div id="chips" class="chips" role="group" aria-label="類型"></div>
+  <form id="food-form" class="food-filters">
+    <label class="wide">關鍵字 <input type="search" id="keyword" placeholder="點上方類型，或自己輸入" enterkeyhint="search"></label>
+    <label>範圍（公里） <input type="number" id="radius" min="0.1" max="50" step="0.1" value="1" inputmode="decimal"></label>
+    <label>最低評分
+      <select id="min-rating">
+        <option value="0">不限</option>
+        <option value="3.5">3.5 以上</option>
+        <option value="4" selected>4.0 以上</option>
+        <option value="4.2">4.2 以上</option>
+        <option value="4.5">4.5 以上</option>
+      </select>
+    </label>
+    <label class="check"><input type="checkbox" id="open-now"> 只看營業中</label>
+    <button type="submit" class="primary" id="search-btn">搜尋</button>
+  </form>
+
+  <div class="map-wrap">
+    <div id="map"></div>
+    <!-- 拖曳地圖後出現，用新的中心點重新搜尋 -->
+    <button type="button" id="redo-btn" class="redo" hidden>在這個區域搜尋</button>
+  </div>
+
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="results" aria-selected="true">搜尋結果</button>
+    <button type="button" role="tab" data-tab="favs" aria-selected="false">我的最愛 <span id="fav-count"></span></button>
+  </nav>
+
+  <p id="status" class="muted" role="status"></p>
+  <section id="tab-results" class="tab-panel">
+    <div id="results"></div>
+  </section>
+  <!-- 我的最愛：存在自己的 Google 雲端硬碟，手機與電腦共用 -->
+  <section id="tab-favs" class="tab-panel" hidden>
+    <input type="search" id="fav-filter" class="fav-filter" placeholder="在我的最愛中找店名或備註">
+    <div id="favs"></div>
+  </section>
+</main>
+
+<script src="config.js?v=20261208-3"></script>
+<script src="auth.js?v=20261208-3"></script>
+<script src="food.js?v=20261208-3"></script>
+</body>
+</html>

@@ -55,6 +55,8 @@ main, .login { max-width: 760px; margin: 0 auto; padding: 0 12px 32px; }
   max-width: 760px; margin: 0 auto; padding: 16px 12px 8px;
 }
 .topbar h1 { margin: 0; font-size: 20px; }
+.topbar-right { display: flex; align-items: baseline; gap: 10px; }
+.food-link { color: var(--accent); text-decoration: none; font-size: 14px; white-space: nowrap; }
 
 /* 卡片 */
 .card {

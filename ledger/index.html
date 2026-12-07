@@ -8,12 +8,15 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'wasm-unsafe-eval' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://www.googleapis.com https://cdnjs.cloudflare.com; img-src 'self' data:">
 <title>我的記帳</title>
 <!-- 檔名後的 ?v= 是版本號：每次更新網站檔案就改日期，手機才會重新下載，不會沿用快取的舊版 -->
-<link rel="stylesheet" href="style.css?v=20261206-5">
+<link rel="stylesheet" href="style.css?v=20261208-3">
 </head>
 <body>
 <header class="topbar">
   <h1>我的記帳</h1>
-  <span id="updated" class="muted"></span>
+  <span class="topbar-right">
+    <span id="updated" class="muted"></span>
+    <a href="food.html" class="food-link">🍜 美食地圖</a>
+  </span>
 </header>
 
 <!-- 登入畫面：每次開啟都從雲端硬碟重新讀取，手機上不留資料 -->
@@ -96,8 +99,8 @@
 <script src="https://cdnjs.cloudflare.com/ajax/libs/sql.js/1.13.0/sql-wasm.js"
         integrity="sha384-DJiKBv+LC78e5InEB+MvFIAH079ynMK/ERTtFUCpDzXhH1Bht7aVfpg3yOVsuYl9"
         crossorigin="anonymous"></script>
-<script src="config.js?v=20261206-5"></script>
-<script src="auth.js?v=20261206-5"></script>
-<script src="app.js?v=20261206-5"></script>
+<script src="config.js?v=20261208-3"></script>
+<script src="auth.js?v=20261208-3"></script>
+<script src="app.js?v=20261208-3"></script>
 </body>
 </html>
