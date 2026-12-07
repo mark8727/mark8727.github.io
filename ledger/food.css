@@ -95,3 +95,21 @@ button.ghost {
   .food-page .map-wrap { grid-column: 2; grid-row: 1 / span 20; position: sticky; top: 12px; align-self: start; }
   .food-page #map { height: calc(100vh - 90px); }
 }
+
+/* 停車場 */
+.p-links { display: flex; flex-wrap: wrap; justify-content: space-between; align-items: center; gap: 4px 12px; }
+.p-links .gmap { margin-top: 6px; }
+.park-btn {
+  margin-top: 6px; font: inherit; font-size: 13px; background: var(--surface); color: var(--accent);
+  border: 1px solid var(--axis); border-radius: 999px; padding: 3px 10px; cursor: pointer;
+}
+.park-form { display: flex; gap: 6px; margin-bottom: 4px; }
+.park-form input { flex: 1; min-width: 0; }
+#park-here { margin: 2px 2px 8px; }
+.park-target {
+  background: var(--surface); border: 1px dashed var(--axis); border-radius: 12px;
+  padding: 8px 12px; margin-bottom: 8px; font-size: 14px;
+}
+.rank.park { background: #1971c2; color: #fff; }
+.pin.park { background: #1971c2; padding: 1px 7px; }
+.dest-pin { font-size: 28px; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }

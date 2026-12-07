@@ -18,8 +18,19 @@ let usePriceRange = true;
 const PRICE_LEVELS = { FREE: "免費", INEXPENSIVE: "$", MODERATE: "$$", EXPENSIVE: "$$$", VERY_EXPENSIVE: "$$$$" };
 const REVIEWS_SHOWN = 2;
 // 每台裝置每天最多呼叫幾次（Google 這個專案的配額無法自行調低，改在網頁端擋）
-// search：搜尋美食與搜尋區域（SearchTextRequest）；detail：我的最愛讀取店家資訊（GetPlaceRequest）
-const DAILY_LIMITS = { search: 30, detail: 30 };
+// search：搜尋美食、搜尋區域與停車目的地（SearchTextRequest）；detail：我的最愛讀取店家資訊、店家自己的停車選項（GetPlaceRequest）
+// parking：找附近停車場（SearchNearbyRequest）
+const DAILY_LIMITS = { search: 30, detail: 30, parking: 30 };
+// 停車場要取得的欄位（不含評論，比較省額度）
+const PARK_FIELDS = ["id", "displayName", "location", "rating", "userRatingCount",
+  "regularOpeningHours", "utcOffsetMinutes", "businessStatus", "googleMapsURI", "formattedAddress"];
+// 店家自己提供的停車方式（Place 的 parkingOptions 欄位）
+const PARKING_OPTIONS = {
+  hasFreeParkingLot: "免費停車場", hasPaidParkingLot: "付費停車場",
+  hasFreeGarageParking: "免費室內停車", hasPaidGarageParking: "付費室內停車",
+  hasFreeStreetParking: "免費路邊停車", hasPaidStreetParking: "付費路邊停車",
+  hasValetParking: "代客泊車",
+};
 const QUOTA_KEY = "food_quota";
 
 // 我的最愛在雲端硬碟上的檔案標記（與 ledger.db 的 value='main' 區分）
@@ -35,7 +46,11 @@ let circle = null;
 let meMarker = null;
 let Place = null;
 let AdvancedMarkerElement = null;
+let SearchNearbyRankPreference = null;
+let destMarker = null;       // 停車場分頁的目的地標記
 let markers = [];            // 目前地圖上的店家標記
+// 停車場分頁：目的地 { id, name, location }、附近停車場、店家自己的停車選項（null＝沒查或沒資料）
+const parking = { target: null, lots: [], storeOptions: null };
 let lastResults = [];        // 最近一次搜尋結果（Place 物件）
 let activeTab = "results";
 const detailCache = new Map(); // 我的最愛的即時資訊（只存在這個分頁的記憶體）
@@ -119,6 +134,7 @@ const Quota = {
 const QUOTA_MSG = {
   search: `今天的搜尋次數已達上限（${DAILY_LIMITS.search} 次），明天會自動恢復`,
   detail: `今天讀取我的最愛店家資訊的次數已達上限（${DAILY_LIMITS.detail} 次），先只顯示店名`,
+  parking: `今天找停車場的次數已達上限（${DAILY_LIMITS.parking} 次），明天會自動恢復`,
 };
 
 // ---------- 我的最愛（雲端硬碟 JSON 檔） ----------
@@ -237,7 +253,7 @@ window.gm_authFailure = () => setStatus("Google 地圖金鑰驗證失敗：請�
 async function initMap() {
   await loadMapsScript();
   const { Map, Circle } = await google.maps.importLibrary("maps");
-  ({ Place } = await google.maps.importLibrary("places"));
+  ({ Place, SearchNearbyRankPreference } = await google.maps.importLibrary("places"));
   ({ AdvancedMarkerElement } = await google.maps.importLibrary("marker"));
 
   map = new Map($("map"), {
@@ -251,7 +267,7 @@ async function initMap() {
   });
   // 拖曳地圖時範圍圈跟著中心移動；拖曳結束後顯示「在這個區域搜尋」
   map.addListener("center_changed", () => circle.setCenter(map.getCenter()));
-  map.addListener("dragend", () => { if ($("keyword").value.trim()) $("redo-btn").hidden = false; });
+  map.addListener("dragend", () => { if (activeTab !== "parking" && $("keyword").value.trim()) $("redo-btn").hidden = false; });
 }
 
 /** 把地圖縮放到剛好看得到整個範圍圈 */
@@ -427,7 +443,42 @@ function placeCard(p, { index, open, fav, center }) {
       ${openBadge || hours ? `<div class="p-hours">${openBadge}${esc(hours)}</div>` : ""}
       ${reviews}
       ${isFav ? `<div class="p-note"><span>${note ? `📝 ${esc(note)}` : ""}</span><button type="button" class="link-btn" data-note="${esc(id)}">${note ? "改備註" : "加備註"}</button></div>` : ""}
-      <a class="gmap" href="${esc(mapsUrl(id, name, p.googleMapsURI))}" target="_blank" rel="noopener">在 Google 地圖查看照片與評論 ›</a>
+      <div class="p-links">
+        <a class="gmap" href="${esc(mapsUrl(id, name, p.googleMapsURI))}" target="_blank" rel="noopener">在 Google 地圖查看照片與評論 ›</a>
+        ${p.location ? `<button type="button" class="park-btn" data-park="${esc(id)}">🅿️ 停車資訊</button>` : ""}
+      </div>
+    </article>`;
+}
+
+/** Google 地圖導航網址 */
+function navUrl(p) {
+  const loc = p.location.toJSON();
+  return "https://www.google.com/maps/dir/?api=1&" + new URLSearchParams({
+    destination: `${loc.lat},${loc.lng}`, destination_place_id: p.id, travelmode: "driving",
+  });
+}
+
+/** 一個停車場的卡片 */
+function parkCard(p, { index, open }) {
+  const name = p.displayName || "停車場";
+  const metaParts = [fmtDist(distanceM(parking.target.location, p.location.toJSON()))];
+  if (p.rating != null) metaParts.push(`<span class="star">★ ${p.rating.toFixed(1)}</span>（${(p.userRatingCount || 0).toLocaleString()}）`);
+  const openBadge = open === true ? '<span class="open">營業中</span>'
+    : open === false ? '<span class="closed">休息中</span>' : "";
+  const hours = todayHours(p);
+  return `
+    <article class="place" data-id="${esc(p.id)}">
+      <div class="p-head">
+        <span class="rank park">${index + 1}</span>
+        <h3>${esc(name)}</h3>
+      </div>
+      <div class="p-meta">${metaParts.join("・")}</div>
+      ${p.formattedAddress ? `<div class="p-hours">${esc(p.formattedAddress)}</div>` : ""}
+      ${openBadge || hours ? `<div class="p-hours">${openBadge}${esc(hours)}</div>` : ""}
+      <div class="p-links">
+        <a class="gmap" href="${esc(navUrl(p))}" target="_blank" rel="noopener">導航 ›</a>
+        <a class="gmap" href="${esc(mapsUrl(p.id, name, p.googleMapsURI))}" target="_blank" rel="noopener">查看費率與評論 ›</a>
+      </div>
     </article>`;
 }
 
@@ -436,8 +487,13 @@ function drawMarkers(places) {
   markers.forEach((m) => { m.map = null; });
   markers = places.filter((p) => p.location).map((p, i) => {
     const pin = document.createElement("div");
-    pin.className = "pin" + (Fav.has(p.id) ? " fav" : "");
-    pin.textContent = activeTab === "results" ? (p.rating != null ? p.rating.toFixed(1) : "–") : "♥";
+    if (activeTab === "parking") {
+      pin.className = "pin park";
+      pin.textContent = "P";
+    } else {
+      pin.className = "pin" + (Fav.has(p.id) ? " fav" : "");
+      pin.textContent = activeTab === "results" ? (p.rating != null ? p.rating.toFixed(1) : "–") : "♥";
+    }
     const marker = new AdvancedMarkerElement({ map, position: p.location, content: pin, title: p.displayName || "", zIndex: 100 - i, gmpClickable: true });
     marker.addEventListener("gmp-click", () => selectPlace(p.id, { scroll: true }));
     marker.placeId = p.id;
@@ -447,7 +503,7 @@ function drawMarkers(places) {
 
 /** 標示選到的店：卡片加框、地圖標記放大；scroll 時把卡片捲到畫面中 */
 function selectPlace(id, { scroll = false, pan = false } = {}) {
-  const panel = $(activeTab === "results" ? "results" : "favs");
+  const panel = $({ results: "results", favs: "favs", parking: "parking" }[activeTab]);
   panel.querySelectorAll(".place").forEach((el) => el.classList.toggle("selected", el.dataset.id === id));
   markers.forEach((m) => m.content.classList.toggle("selected", m.placeId === id));
   const marker = markers.find((m) => m.placeId === id);
@@ -510,6 +566,133 @@ const detailCacheReady = (items) => items.every((f) => detailCache.has(f.id));
 /** 找到某家店的 Place 物件（搜尋結果或我的最愛快取） */
 const findPlace = (id) => lastResults.find((p) => p.id === id) || detailCache.get(id);
 
+// ---------- 停車場 ----------
+
+const parkRadius = () => parseInt($("park-radius").value, 10) || 500;
+
+/** 目的地標記（紅色旗子），只在停車場分頁顯示 */
+function drawDest() {
+  const show = activeTab === "parking" && parking.target;
+  if (!show) { if (destMarker) destMarker.map = null; return; }
+  if (!destMarker) {
+    const flag = document.createElement("div");
+    flag.className = "dest-pin";
+    flag.textContent = "📍";
+    destMarker = new AdvancedMarkerElement({ content: flag, zIndex: 200 });
+  }
+  destMarker.position = parking.target.location;
+  destMarker.title = parking.target.name;
+  destMarker.map = map;
+}
+
+/** 店家自己提供的停車方式文字；沒有資料就回傳空字串 */
+function storeParkingText(opts) {
+  if (!opts) return "";
+  const list = Object.entries(PARKING_OPTIONS).filter(([k]) => opts[k] === true).map(([, v]) => v);
+  return list.join("、");
+}
+
+function renderParking() {
+  const t = parking.target;
+  if (!t) {
+    $("park-target").innerHTML = "";
+    $("parking").innerHTML = '<p class="empty">輸入要去的地點後按「找停車」，或在美食店家卡片按「🅿️ 停車資訊」。</p>';
+  } else {
+    const store = storeParkingText(parking.storeOptions);
+    $("park-target").innerHTML = `
+      <div class="park-target">
+        <div><b>📍 ${esc(t.name)}</b>${t.address ? `<span class="muted"> ${esc(t.address)}</span>` : ""}</div>
+        ${t.isStore ? `<div class="p-hours">店家提供：${store ? esc(store) : "Google 上沒有這家店的停車資料"}</div>` : ""}
+      </div>`;
+    const states = parking.lots.map(openState);
+    $("parking").innerHTML = parking.lots.length
+      ? parking.lots.map((p, i) => parkCard(p, { index: i, open: states[i] })).join("")
+      : `<p class="empty">${fmtDist(parkRadius())} 內找不到停車場，試試放大範圍。</p>`;
+  }
+  if (activeTab === "parking") { drawMarkers(parking.lots); drawDest(); }
+}
+
+/** 找目的地附近的停車場（依距離由近到遠） */
+async function searchParking() {
+  const t = parking.target;
+  if (!t) return;
+  if (!Quota.take("parking")) { setStatus(QUOTA_MSG.parking); return; }
+  const radius = parkRadius();
+  setStatus("尋找附近停車場…");
+  $("park-btn").disabled = true;
+  map.setCenter(t.location);
+  circle.setRadius(radius);
+  map.fitBounds(circle.getBounds(), 0);
+  try {
+    const { places } = await Place.searchNearby({
+      fields: PARK_FIELDS,
+      locationRestriction: { center: t.location, radius },
+      includedTypes: ["parking"],
+      maxResultCount: 20,
+      rankPreference: SearchNearbyRankPreference.DISTANCE,
+      language: "zh-TW",
+      region: "tw",
+    });
+    parking.lots = places.filter((p) => p.location && p.businessStatus !== "CLOSED_PERMANENTLY");
+    renderParking();
+    setStatus(parking.lots.length
+      ? `找到 ${parking.lots.length} 個停車場（範圍 ${fmtDist(radius)}，最多 20 個；今天還能找 ${Quota.left("parking")} 次）`
+      : "");
+  } catch (err) {
+    setStatus(`停車場搜尋失敗：${err.message}`);
+  } finally {
+    $("park-btn").disabled = false;
+  }
+}
+
+/** 停車場分頁的「找停車」：先找到目的地，再找附近停車場 */
+async function searchParkingDest(text) {
+  if (!Quota.take("search")) { setStatus(QUOTA_MSG.search); return; }
+  setStatus(`尋找「${text}」…`);
+  try {
+    const { places } = await Place.searchByText({
+      textQuery: text, fields: ["id", "displayName", "location", "formattedAddress"],
+      maxResultCount: 1, language: "zh-TW", region: "tw", locationBias: centerLiteral(),
+    });
+    if (!places.length) { setStatus(`找不到「${text}」`); return; }
+    const p = places[0];
+    parking.target = { id: p.id, name: p.displayName || text, address: p.formattedAddress, location: p.location.toJSON(), isStore: false };
+    parking.storeOptions = null;
+    parking.lots = [];
+    await searchParking();
+  } catch (err) {
+    setStatus(`地點搜尋失敗：${err.message}`);
+  }
+}
+
+/** 用目前地圖中心找停車場（不用先搜尋地點，省一次搜尋次數） */
+function searchParkingHere() {
+  parking.target = { id: null, name: "地圖中心", address: "", location: centerLiteral(), isStore: false };
+  parking.storeOptions = null;
+  parking.lots = [];
+  searchParking();
+}
+
+/** 店家卡片的「停車資訊」：查店家自己的停車選項，並找附近停車場 */
+async function showParkingFor(id) {
+  const p = findPlace(id);
+  if (!p?.location) { setStatus("這家店沒有位置資料，無法找停車場"); return; }
+  parking.target = { id: p.id, name: p.displayName || Fav.get(id)?.name || "店家", address: p.formattedAddress, location: p.location.toJSON(), isStore: true };
+  parking.storeOptions = null;
+  parking.lots = [];
+  $("park-input").value = parking.target.name;
+  showTab("parking");
+  // 店家自己的停車選項：另外查一次（GetPlaceRequest），不影響停車場搜尋
+  if (Quota.take("detail")) {
+    try {
+      const d = new Place({ id: p.id });
+      await d.fetchFields({ fields: ["parkingOptions"] });
+      if (parking.target?.id === p.id) parking.storeOptions = d.parkingOptions || null;
+    } catch { /* 查不到就顯示「沒有停車資料」 */ }
+  }
+  await searchParking();
+}
+
 // ---------- 互動 ----------
 
 function showTab(name) {
@@ -517,7 +700,13 @@ function showTab(name) {
   document.querySelectorAll(".tabs button").forEach((b) => b.setAttribute("aria-selected", String(b.dataset.tab === name)));
   $("tab-results").hidden = name !== "results";
   $("tab-favs").hidden = name !== "favs";
+  $("tab-parking").hidden = name !== "parking";
+  $("redo-btn").hidden = true;
+  // 範圍圈：停車場分頁用停車範圍，其他分頁用美食搜尋範圍
+  circle.setRadius(name === "parking" ? parkRadius() : radiusM());
+  drawDest();
   if (name === "favs") renderFavs();
+  else if (name === "parking") renderParking();
   else drawMarkers(lastResults);
 }
 
@@ -552,6 +741,8 @@ function onCardClick(e) {
   if (favBtn) { toggleFav(favBtn.dataset.fav); return; }
   const noteBtn = e.target.closest("[data-note]");
   if (noteBtn) { editNote(noteBtn.dataset.note); return; }
+  const parkBtn = e.target.closest("[data-park]");
+  if (parkBtn) { showParkingFor(parkBtn.dataset.park); return; }
   if (e.target.closest("a")) return;
   const review = e.target.closest(".review");
   if (review) review.classList.toggle("clamp");
@@ -585,6 +776,20 @@ function initControls() {
   $("results").addEventListener("click", onCardClick);
   $("favs").addEventListener("click", onCardClick);
   $("fav-filter").addEventListener("input", renderFavs);
+  $("parking").addEventListener("click", onCardClick);
+  $("park-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = $("park-input").value.trim();
+    $("park-input").blur();
+    // 目的地沒變（例如只改範圍）就不重新搜尋地點，省一次搜尋次數
+    if (parking.target && text === parking.target.name) searchParking();
+    else if (text) searchParkingDest(text);
+    else setStatus("請輸入要去的地點");
+  });
+  $("park-here").addEventListener("click", searchParkingHere);
+  $("park-radius").addEventListener("change", () => {
+    if (activeTab === "parking") { circle.setRadius(parkRadius()); map.fitBounds(circle.getBounds(), 0); }
+  });
 }
 
 // ---------- 啟動 ----------
@@ -597,7 +802,7 @@ function showGate(msg, { loginLink = true } = {}) {
 
 async function main() {
   // 美食地圖只給登入後的本人使用（我的最愛也要用登入權杖存取雲端硬碟）
-  if (!isDevMode() && !LedgerAuth.getToken()) { showGate("請先登入記帳網站，再從記帳頁進入美食地圖。"); return; }
+  if (!isDevMode() && !LedgerAuth.getToken()) { showGate("請先登入 Mark的工具箱，再進入美食地圖。"); return; }
   if (!cfg.mapsApiKey) { showGate("尚未設定 Google 地圖金鑰（config.js 的 mapsApiKey）。", { loginLink: false }); return; }
 
   $("food-view").hidden = false;

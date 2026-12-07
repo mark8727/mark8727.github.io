@@ -8,8 +8,8 @@
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://*.googleapis.com https://*.gstatic.com *.google.com https://*.ggpht.com *.googleusercontent.com blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.googleapis.com https://*.gstatic.com *.google.com *.googleusercontent.com; connect-src 'self' https://*.googleapis.com *.google.com https://*.gstatic.com data: blob:; frame-src *.google.com; worker-src blob:">
 <title>美食地圖</title>
 <!-- 檔名後的 ?v= 是版本號：每次更新網站檔案就改日期，手機才會重新下載 -->
-<link rel="stylesheet" href="style.css?v=20261208-3">
-<link rel="stylesheet" href="food.css?v=20261208-3">
+<link rel="stylesheet" href="style.css?v=20261208-5">
+<link rel="stylesheet" href="food.css?v=20261208-5">
 </head>
 <body class="food-page">
 <header class="topbar">
@@ -19,7 +19,7 @@
 
 <!-- 未登入時顯示：美食地圖只給登入後的本人使用 -->
 <section id="gate-view" class="card login" hidden>
-  <p id="gate-msg">請先登入記帳網站。</p>
+  <p id="gate-msg">請先登入 Mark的工具箱。</p>
   <a class="primary-link" href="./">前往登入</a>
 </section>
 
@@ -58,6 +58,7 @@
   <nav class="tabs" role="tablist">
     <button type="button" role="tab" data-tab="results" aria-selected="true">搜尋結果</button>
     <button type="button" role="tab" data-tab="favs" aria-selected="false">我的最愛 <span id="fav-count"></span></button>
+    <button type="button" role="tab" data-tab="parking" aria-selected="false">🅿️ 停車場</button>
   </nav>
 
   <p id="status" class="muted" role="status"></p>
@@ -69,10 +70,26 @@
     <input type="search" id="fav-filter" class="fav-filter" placeholder="在我的最愛中找店名或備註">
     <div id="favs"></div>
   </section>
+  <!-- 停車場：輸入目的地（或從店家卡片的「停車資訊」進來），標出附近停車場 -->
+  <section id="tab-parking" class="tab-panel" hidden>
+    <form id="park-form" class="park-form">
+      <input type="search" id="park-input" placeholder="要去的地點，例如：台中歌劇院、地址" enterkeyhint="search">
+      <select id="park-radius" aria-label="停車場範圍">
+        <option value="300">300 m</option>
+        <option value="500" selected>500 m</option>
+        <option value="1000">1 km</option>
+        <option value="2000">2 km</option>
+      </select>
+      <button type="submit" class="primary" id="park-btn">找停車</button>
+    </form>
+    <button type="button" id="park-here" class="link-btn">改用地圖中心找停車場</button>
+    <div id="park-target"></div>
+    <div id="parking"></div>
+  </section>
 </main>
 
-<script src="config.js?v=20261208-3"></script>
-<script src="auth.js?v=20261208-3"></script>
-<script src="food.js?v=20261208-3"></script>
+<script src="config.js?v=20261208-5"></script>
+<script src="auth.js?v=20261208-5"></script>
+<script src="food.js?v=20261208-5"></script>
 </body>
 </html>
