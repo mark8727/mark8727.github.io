@@ -1,4 +1,4 @@
-// 首頁：用 Google 登入（整頁跳轉，見 ledger/auth.js），登入後顯示「記帳」與「美食地圖」按鈕。
+// 首頁：用 Google 登入（整頁跳轉，見 ledger/auth.js），登入後顯示「記帳」「美食&停車地圖」「HelloGitHub」按鈕。
 // 權杖暫存在這個分頁，進入記帳頁時直接使用，不用再登入一次。
 "use strict";
 
@@ -29,5 +29,6 @@ $("login-btn").addEventListener("click", () => {
 });
 $("ledger-btn").addEventListener("click", () => { location.href = "ledger/"; });
 $("food-btn").addEventListener("click", () => { location.href = "ledger/food.html"; });
+$("hg-btn").addEventListener("click", () => { location.href = "ledger/hellogithub.html"; });
 $("logout-btn").addEventListener("click", handleLogout);
 showMenu(Boolean(LedgerAuth.getToken()));

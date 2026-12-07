@@ -23,7 +23,7 @@
   </style>
 </head>
 <body>
-  <!-- 登入區：登入前顯示登入按鈕，登入後顯示「記帳」「美食地圖」按鈕 -->
+  <!-- 登入區：登入前顯示登入按鈕，登入後顯示各功能按鈕 -->
   <section class="login">
     <h1>Mark的工具箱</h1>
     <div id="login-view">
@@ -32,7 +32,8 @@
     <div id="menu-view" hidden>
       <p>已登入</p>
       <button id="ledger-btn" class="primary" type="button">記帳</button>
-      <button id="food-btn" class="primary" type="button">美食&amp;停車地圖</button><br>
+      <button id="food-btn" class="primary" type="button">美食&amp;停車地圖</button>
+      <button id="hg-btn" class="primary" type="button">HelloGitHub</button><br>
       <button id="logout-btn" class="secondary" type="button">登出</button>
     </div>
     <p id="login-msg" class="muted" role="status"></p>
@@ -52,8 +53,8 @@
   </footer>
 
   <!-- 與記帳網站共用同一個 Client ID 設定 -->
-  <script src="ledger/config.js?v=20261208-6"></script>
-  <script src="ledger/auth.js?v=20261208-6"></script>
-  <script src="home.js?v=20261208-6"></script>
+  <script src="ledger/config.js?v=20261208-7"></script>
+  <script src="ledger/auth.js?v=20261208-7"></script>
+  <script src="home.js?v=20261208-7"></script>
 </body>
 </html>
