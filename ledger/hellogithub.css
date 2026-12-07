@@ -1,0 +1,57 @@
+/* HelloGitHub 閱讀頁專用樣式（顏色沿用 style.css 的變數） */
+.primary-link {
+  display: inline-block; background: var(--accent); color: #fff; text-decoration: none;
+  border-radius: 8px; padding: 10px 20px;
+}
+button.ghost {
+  font: inherit; background: var(--surface); color: var(--text);
+  border: 1px solid var(--axis); border-radius: 8px; padding: 6px 12px; cursor: pointer;
+}
+button.ghost:disabled { opacity: 0.4; cursor: default; }
+
+/* 期數選擇列：捲動時固定在上方 */
+.issue-bar {
+  position: sticky; top: 0; z-index: 5; display: flex; gap: 6px; padding: 6px 0;
+  background: var(--page);
+}
+.issue-bar select { flex: 1; min-width: 0; font: inherit; }
+.source { margin: 2px 2px 8px; }
+.source a { color: var(--accent); }
+#status { min-height: 1.5em; margin: 6px 2px; }
+
+/* 月刊內文 */
+.md {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  padding: 4px 14px 14px; overflow-wrap: anywhere;
+}
+.md h1 { font-size: 20px; }
+.md h2 { font-size: 18px; border-bottom: 1px solid var(--grid); padding-bottom: 4px; }
+.md h3 { font-size: 16px; margin-top: 22px; color: var(--accent); }
+.md a { color: var(--accent); }
+.md img { max-width: 100% !important; height: auto; border-radius: 6px; }
+.md blockquote { margin: 8px 0; padding: 2px 10px; border-left: 3px solid var(--grid); color: var(--text-2); }
+.md pre { overflow-x: auto; background: var(--page); border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: 13px; }
+.md code { font-size: 13px; }
+.md table { border-collapse: collapse; display: block; overflow-x: auto; }
+.md td, .md th { border: 1px solid var(--grid); padding: 4px 8px; }
+
+/* 每個專案段落：前面有 ♡ */
+.hg-item { position: relative; padding-left: 30px; scroll-margin-top: 60px; }
+.hg-item > .fav-btn { position: absolute; left: 0; top: -2px; }
+.hg-item.selected { background: var(--pending-bg); border-radius: 6px; }
+
+.fav-btn { flex: none; background: none; border: 0; font-size: 22px; line-height: 1; color: #d6336c; cursor: pointer; padding: 2px 4px; }
+
+/* 我的最愛 */
+.fav-filter { width: 100%; margin-bottom: 8px; }
+.fav-card {
+  background: var(--surface); border: 1px solid var(--border); border-radius: 12px;
+  padding: 10px 12px; margin-bottom: 8px;
+}
+.p-head { display: flex; align-items: center; gap: 8px; }
+.p-head h3 { flex: 1; margin: 0; font-size: 16px; }
+.p-head h3 a { color: var(--accent); text-decoration: none; }
+.fav-card .desc { margin: 4px 0 0; font-size: 14px; }
+.p-note { display: flex; justify-content: space-between; gap: 8px; align-items: center; font-size: 13px; margin-top: 6px; }
+.p-note > span:last-child { display: flex; gap: 12px; flex: none; }
+.link-btn { background: none; border: 0; color: var(--accent); font: inherit; font-size: 13px; cursor: pointer; padding: 0; }

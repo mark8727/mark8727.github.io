@@ -1,0 +1,62 @@
+<!DOCTYPE html>
+<html lang="zh-Hant-TW">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex, nofollow">
+<!-- 程式只載入本站與 cdnjs（Markdown 轉換、HTML 過濾）；月刊從 GitHub 即時讀取；我的最愛存在 Google 雲端硬碟；圖片來自月刊內的 https 網址 -->
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' https://cdnjs.cloudflare.com; style-src 'self' 'unsafe-inline'; connect-src 'self' https://www.googleapis.com https://api.github.com https://raw.githubusercontent.com; img-src 'self' data: https:">
+<title>HelloGitHub</title>
+<!-- 檔名後的 ?v= 是版本號：每次更新網站檔案就改日期，手機才會重新下載 -->
+<link rel="stylesheet" href="style.css?v=20261208-7">
+<link rel="stylesheet" href="hellogithub.css?v=20261208-7">
+</head>
+<body class="hg-page">
+<header class="topbar">
+  <h1>HelloGitHub</h1>
+  <a href="./" class="food-link">← 記帳</a>
+</header>
+
+<!-- 未登入時顯示：只給登入後的本人使用（我的最愛也要用登入權杖存取雲端硬碟） -->
+<section id="gate-view" class="card login" hidden>
+  <p id="gate-msg">請先登入 Mark的工具箱。</p>
+  <a class="primary-link" href="./">前往登入</a>
+</section>
+
+<main id="hg-view" hidden>
+  <nav class="tabs" role="tablist">
+    <button type="button" role="tab" data-tab="issue" aria-selected="true">月刊</button>
+    <button type="button" role="tab" data-tab="favs" aria-selected="false">我的最愛 <span id="fav-count"></span></button>
+  </nav>
+
+  <p id="status" class="muted" role="status"></p>
+
+  <!-- 月刊：內容每次從 GitHub 即時讀取，本站不保存 -->
+  <section id="tab-issue" class="tab-panel">
+    <div class="issue-bar">
+      <button type="button" id="prev-btn" class="ghost" title="上一期（較舊）">‹</button>
+      <select id="issue-select" aria-label="選擇期數"></select>
+      <button type="button" id="next-btn" class="ghost" title="下一期（較新）">›</button>
+    </div>
+    <p id="source" class="muted source"></p>
+    <article id="article" class="md"></article>
+  </section>
+
+  <!-- 我的最愛：存在自己的 Google 雲端硬碟，手機與電腦共用 -->
+  <section id="tab-favs" class="tab-panel" hidden>
+    <input type="search" id="fav-filter" class="fav-filter" placeholder="找名稱、分類、說明或備註">
+    <div id="favs"></div>
+  </section>
+</main>
+
+<script src="https://cdnjs.cloudflare.com/ajax/libs/marked/18.4.0/lib/marked.umd.min.js"
+        integrity="sha512-0vzQ7qXCUs90RhV6IozkY6WyD3E0j3QYu6nvINIPVz/hD+BOL08O+JzMTeWe6iUF7CDT1pUcEHT3gOo0QWabKA=="
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="https://cdnjs.cloudflare.com/ajax/libs/dompurify/3.5.1/purify.min.js"
+        integrity="sha512-Gax0tQQhImGYpKEOVM84Ih7gAPk3ifSw5tI+89dITqqpE0/a8j890GlATmDT/RhsNjkwmtb/zm69uxDUF2RfTg=="
+        crossorigin="anonymous" referrerpolicy="no-referrer"></script>
+<script src="config.js?v=20261208-7"></script>
+<script src="auth.js?v=20261208-7"></script>
+<script src="hellogithub.js?v=20261208-7"></script>
+</body>
+</html>
