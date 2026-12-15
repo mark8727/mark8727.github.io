@@ -6,14 +6,14 @@
 <meta name="robots" content="noindex, nofollow">
 <!-- 允許本站程式與 Google 地圖（Maps JavaScript API）需要的網域；清單依 Google 官方的 CSP 建議 -->
 <meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-eval' https://*.googleapis.com https://*.gstatic.com *.google.com https://*.ggpht.com *.googleusercontent.com blob:; style-src 'self' 'unsafe-inline' https://fonts.googleapis.com; font-src https://fonts.gstatic.com; img-src 'self' data: https://*.googleapis.com https://*.gstatic.com *.google.com *.googleusercontent.com; connect-src 'self' https://*.googleapis.com *.google.com https://*.gstatic.com data: blob:; frame-src *.google.com; worker-src blob:">
-<title>美食&amp;停車地圖</title>
+<title>地圖搜索</title>
 <!-- 檔名後的 ?v= 是版本號：每次更新網站檔案就改日期，手機才會重新下載 -->
-<link rel="stylesheet" href="style.css?v=20261208-8">
-<link rel="stylesheet" href="food.css?v=20261208-8">
+<link rel="stylesheet" href="style.css?v=20261215-2">
+<link rel="stylesheet" href="food.css?v=20261215-2">
 </head>
 <body class="food-page">
 <header class="topbar">
-  <h1>美食&amp;停車地圖</h1>
+  <h1>地圖搜索</h1>
   <a href="./" class="muted">← 記帳</a>
 </header>
 
@@ -59,6 +59,7 @@
     <button type="button" role="tab" data-tab="results" aria-selected="true">搜尋結果</button>
     <button type="button" role="tab" data-tab="favs" aria-selected="false">我的最愛 <span id="fav-count"></span></button>
     <button type="button" role="tab" data-tab="parking" aria-selected="false">🅿️ 停車場</button>
+    <button type="button" role="tab" data-tab="charging" aria-selected="false">⚡ 充電站</button>
   </nav>
 
   <p id="status" class="muted" role="status"></p>
@@ -86,10 +87,27 @@
     <div id="park-target"></div>
     <div id="parking"></div>
   </section>
+  <!-- 充電站：輸入目的地或用地圖中心，可篩選充電槍種類，顯示每站充電位置數 -->
+  <section id="tab-charging" class="tab-panel" hidden>
+    <form id="ev-form" class="park-form ev-form">
+      <input type="search" id="ev-input" placeholder="要去的地點，例如：台中歌劇院、地址" enterkeyhint="search">
+      <select id="ev-type" aria-label="充電槍種類"></select>
+      <select id="ev-radius" aria-label="充電站範圍">
+        <option value="1000">1 km</option>
+        <option value="2000" selected>2 km</option>
+        <option value="5000">5 km</option>
+        <option value="10000">10 km</option>
+      </select>
+      <button type="submit" class="primary" id="ev-btn">找充電站</button>
+    </form>
+    <button type="button" id="ev-here" class="link-btn">改用地圖中心找充電站</button>
+    <div id="ev-target"></div>
+    <div id="charging"></div>
+  </section>
 </main>
 
-<script src="config.js?v=20261208-8"></script>
-<script src="auth.js?v=20261208-8"></script>
-<script src="food.js?v=20261208-8"></script>
+<script src="config.js?v=20261215-2"></script>
+<script src="auth.js?v=20261215-2"></script>
+<script src="food.js?v=20261215-2"></script>
 </body>
 </html>

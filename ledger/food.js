@@ -19,11 +19,20 @@ const PRICE_LEVELS = { FREE: "免費", INEXPENSIVE: "$", MODERATE: "$$", EXPENSI
 const REVIEWS_SHOWN = 2;
 // 每台裝置每天最多呼叫幾次（Google 這個專案的配額無法自行調低，改在網頁端擋）
 // search：搜尋美食、搜尋區域與停車目的地（SearchTextRequest）；detail：我的最愛讀取店家資訊、店家自己的停車選項（GetPlaceRequest）
-// parking：找附近停車場（SearchNearbyRequest）
-const DAILY_LIMITS = { search: 30, detail: 30, parking: 30 };
+// parking：找附近停車場（SearchNearbyRequest）；charging：找附近充電站（SearchTextRequest）
+const DAILY_LIMITS = { search: 30, detail: 30, parking: 30, charging: 30 };
 // 停車場要取得的欄位（不含評論，比較省額度）
 const PARK_FIELDS = ["id", "displayName", "location", "rating", "userRatingCount",
   "regularOpeningHours", "utcOffsetMinutes", "businessStatus", "googleMapsURI", "formattedAddress"];
+// 充電站多取得充電槍資料（種類、數量、最大功率、目前可用數）
+const EV_FIELDS = [...PARK_FIELDS, "evChargeOptions"];
+// 充電槍種類（Google 的 EVConnectorType）→ 顯示名稱；順序也是篩選選單的順序
+const EV_TYPES = {
+  CCS_COMBO_2: "CCS2", CCS_COMBO_1: "CCS1", TYPE_2: "Type 2", J1772: "J1772（Type 1）",
+  CHADEMO: "CHAdeMO", TESLA: "Tesla", NACS: "NACS", UNSPECIFIED_GB_T: "GB/T",
+  UNSPECIFIED_WALL_OUTLET: "一般插座", OTHER: "其他",
+};
+const EV_TYPE_KEY = "food_ev_type"; // 記住上次選的充電槍種類
 // 店家自己提供的停車方式（Place 的 parkingOptions 欄位）
 const PARKING_OPTIONS = {
   hasFreeParkingLot: "免費停車場", hasPaidParkingLot: "付費停車場",
@@ -51,6 +60,9 @@ let destMarker = null;       // 停車場分頁的目的地標記
 let markers = [];            // 目前地圖上的店家標記
 // 停車場分頁：目的地 { id, name, location }、附近停車場、店家自己的停車選項（null＝沒查或沒資料）
 const parking = { target: null, lots: [], storeOptions: null };
+// 充電站分頁：目的地、附近充電站、搜尋時篩選的充電槍種類（""＝不限）
+const charging = { target: null, stations: [], type: "" };
+const DEST_TABS = ["parking", "charging"]; // 有「目的地」的分頁
 let lastResults = [];        // 最近一次搜尋結果（Place 物件）
 let activeTab = "results";
 const detailCache = new Map(); // 我的最愛的即時資訊（只存在這個分頁的記憶體）
@@ -135,6 +147,7 @@ const QUOTA_MSG = {
   search: `今天的搜尋次數已達上限（${DAILY_LIMITS.search} 次），明天會自動恢復`,
   detail: `今天讀取我的最愛店家資訊的次數已達上限（${DAILY_LIMITS.detail} 次），先只顯示店名`,
   parking: `今天找停車場的次數已達上限（${DAILY_LIMITS.parking} 次），明天會自動恢復`,
+  charging: `今天找充電站的次數已達上限（${DAILY_LIMITS.charging} 次），明天會自動恢復`,
 };
 
 // ---------- 我的最愛（雲端硬碟 JSON 檔） ----------
@@ -267,7 +280,7 @@ async function initMap() {
   });
   // 拖曳地圖時範圍圈跟著中心移動；拖曳結束後顯示「在這個區域搜尋」
   map.addListener("center_changed", () => circle.setCenter(map.getCenter()));
-  map.addListener("dragend", () => { if (activeTab !== "parking" && $("keyword").value.trim()) $("redo-btn").hidden = false; });
+  map.addListener("dragend", () => { if (!DEST_TABS.includes(activeTab) && $("keyword").value.trim()) $("redo-btn").hidden = false; });
 }
 
 /** 把地圖縮放到剛好看得到整個範圍圈 */
@@ -491,6 +504,9 @@ function drawMarkers(places) {
     if (activeTab === "parking") {
       pin.className = "pin park";
       pin.textContent = "P";
+    } else if (activeTab === "charging") {
+      pin.className = "pin ev";
+      pin.textContent = `⚡${evCount(p) || ""}`;
     } else {
       pin.className = "pin" + (Fav.has(p.id) ? " fav" : "");
       pin.textContent = activeTab === "results" ? (p.rating != null ? p.rating.toFixed(1) : "–") : "♥";
@@ -504,7 +520,7 @@ function drawMarkers(places) {
 
 /** 標示選到的店：卡片加框、地圖標記放大；scroll 時把卡片捲到畫面中 */
 function selectPlace(id, { scroll = false, pan = false } = {}) {
-  const panel = $({ results: "results", favs: "favs", parking: "parking" }[activeTab]);
+  const panel = $({ results: "results", favs: "favs", parking: "parking", charging: "charging" }[activeTab]);
   panel.querySelectorAll(".place").forEach((el) => el.classList.toggle("selected", el.dataset.id === id));
   markers.forEach((m) => m.content.classList.toggle("selected", m.placeId === id));
   const marker = markers.find((m) => m.placeId === id);
@@ -571,18 +587,21 @@ const findPlace = (id) => lastResults.find((p) => p.id === id) || detailCache.ge
 
 const parkRadius = () => parseInt($("park-radius").value, 10) || 500;
 
-/** 目的地標記（紅色旗子），只在停車場分頁顯示 */
+/** 目前分頁的目的地（停車場、充電站分頁才有） */
+const currentTarget = () => ({ parking: parking.target, charging: charging.target }[activeTab] || null);
+
+/** 目的地標記（📍），只在停車場、充電站分頁顯示 */
 function drawDest() {
-  const show = activeTab === "parking" && parking.target;
-  if (!show) { if (destMarker) destMarker.map = null; return; }
+  const target = currentTarget();
+  if (!target) { if (destMarker) destMarker.map = null; return; }
   if (!destMarker) {
     const flag = document.createElement("div");
     flag.className = "dest-pin";
     flag.textContent = "📍";
     destMarker = new AdvancedMarkerElement({ content: flag, zIndex: 200 });
   }
-  destMarker.position = parking.target.location;
-  destMarker.title = parking.target.name;
+  destMarker.position = target.location;
+  destMarker.title = target.name;
   destMarker.map = map;
 }
 
@@ -646,24 +665,32 @@ async function searchParking() {
   }
 }
 
-/** 停車場分頁的「找停車」：先找到目的地，再找附近停車場 */
-async function searchParkingDest(text) {
-  if (!Quota.take("search")) { setStatus(QUOTA_MSG.search); return; }
+/** 搜尋目的地（地名或地址），回傳 { id, name, address, location }；找不到或失敗回傳 null */
+async function findDest(text) {
+  if (!Quota.take("search")) { setStatus(QUOTA_MSG.search); return null; }
   setStatus(`尋找「${text}」…`);
   try {
     const { places } = await Place.searchByText({
       textQuery: text, fields: ["id", "displayName", "location", "formattedAddress"],
       maxResultCount: 1, language: "zh-TW", region: "tw", locationBias: centerLiteral(),
     });
-    if (!places.length) { setStatus(`找不到「${text}」`); return; }
+    if (!places.length) { setStatus(`找不到「${text}」`); return null; }
     const p = places[0];
-    parking.target = { id: p.id, name: p.displayName || text, address: p.formattedAddress, location: p.location.toJSON(), isStore: false };
-    parking.storeOptions = null;
-    parking.lots = [];
-    await searchParking();
+    return { id: p.id, name: p.displayName || text, address: p.formattedAddress, location: p.location.toJSON(), isStore: false };
   } catch (err) {
     setStatus(`地點搜尋失敗：${err.message}`);
+    return null;
   }
+}
+
+/** 停車場分頁的「找停車」：先找到目的地，再找附近停車場 */
+async function searchParkingDest(text) {
+  const target = await findDest(text);
+  if (!target) return;
+  parking.target = target;
+  parking.storeOptions = null;
+  parking.lots = [];
+  await searchParking();
 }
 
 /** 用目前地圖中心找停車場（不用先搜尋地點，省一次搜尋次數） */
@@ -694,6 +721,137 @@ async function showParkingFor(id) {
   await searchParking();
 }
 
+// ---------- 充電站 ----------
+
+const evRadius = () => parseInt($("ev-radius").value, 10) || 2000;
+
+/** 充電位置總數（Google 沒有資料時回傳 0） */
+function evCount(p) {
+  const ev = p.evChargeOptions;
+  if (!ev) return 0;
+  return ev.connectorCount || (ev.connectorAggregations || []).reduce((s, a) => s + (a.count || 0), 0);
+}
+
+/** 各種充電槍的明細，例如「CCS2 × 4・最高 120 kW・可用 2」；篩選的種類排最前面並標示 */
+function evPlugs(p) {
+  const list = [...(p.evChargeOptions?.connectorAggregations || [])]
+    .sort((a, b) => (b.type === charging.type) - (a.type === charging.type) || (b.maxChargeRateKw || 0) - (a.maxChargeRateKw || 0));
+  return list.map((a) => {
+    const parts = [`${esc(EV_TYPES[a.type] || a.type || "未知")} × ${a.count ?? "?"}`];
+    if (a.maxChargeRateKw) parts.push(`最高 ${Math.round(a.maxChargeRateKw)} kW`);
+    if (a.availableCount != null) parts.push(`可用 ${a.availableCount}`);
+    if (a.outOfServiceCount) parts.push(`故障 ${a.outOfServiceCount}`);
+    return `<li class="${a.type === charging.type ? "match" : ""}">${parts.join("・")}</li>`;
+  }).join("");
+}
+
+/** 一個充電站的卡片 */
+function evCard(p, { index, open }) {
+  const name = p.displayName || "充電站";
+  const metaParts = [fmtDist(distanceM(charging.target.location, p.location.toJSON()))];
+  if (p.rating != null) metaParts.push(`<span class="star">★ ${p.rating.toFixed(1)}</span>（${(p.userRatingCount || 0).toLocaleString()}）`);
+  const count = evCount(p);
+  const openBadge = open === true ? '<span class="open">營業中</span>'
+    : open === false ? '<span class="closed">休息中</span>' : "";
+  const hours = todayHours(p);
+  const plugs = evPlugs(p);
+  return `
+    <article class="place" data-id="${esc(p.id)}">
+      <div class="p-head">
+        <span class="rank ev">${index + 1}</span>
+        <h3>${esc(name)}</h3>
+      </div>
+      <div class="p-meta">${metaParts.join("・")}</div>
+      <div class="ev-count">${count ? `⚡ 共 ${count} 個充電位置` : "⚡ Google 上沒有充電位置資料"}</div>
+      ${plugs ? `<ul class="ev-plugs">${plugs}</ul>` : ""}
+      ${p.formattedAddress ? `<div class="p-hours">📍 ${esc(p.formattedAddress)}</div>` : ""}
+      ${openBadge || hours ? `<div class="p-hours">${openBadge}${esc(hours)}</div>` : ""}
+      <div class="p-links">
+        <a class="gmap" href="${esc(navUrl(p))}" target="_blank" rel="noopener">導航 ›</a>
+        <a class="gmap" href="${esc(mapsUrl(p.id, name, p.googleMapsURI))}" target="_blank" rel="noopener">查看費率與評論 ›</a>
+      </div>
+    </article>`;
+}
+
+function renderCharging() {
+  const t = charging.target;
+  if (!t) {
+    $("ev-target").innerHTML = "";
+    $("charging").innerHTML = '<p class="empty">輸入要去的地點後按「找充電站」，或用地圖中心找。</p>';
+  } else {
+    const typeName = charging.type ? EV_TYPES[charging.type] : "";
+    $("ev-target").innerHTML = `
+      <div class="park-target">
+        <div><b>📍 ${esc(t.name)}</b>${t.address ? `<span class="muted"> ${esc(t.address)}</span>` : ""}</div>
+        <div class="p-hours">充電槍：${typeName ? `只看 ${esc(typeName)}` : "不限種類"}</div>
+      </div>`;
+    const states = charging.stations.map(openState);
+    $("charging").innerHTML = charging.stations.length
+      ? charging.stations.map((p, i) => evCard(p, { index: i, open: states[i] })).join("")
+      : `<p class="empty">${fmtDist(evRadius())} 內找不到${typeName ? `有 ${esc(typeName)} 的` : ""}充電站，試試放大範圍${typeName ? "或改成不限種類" : ""}。</p>`;
+  }
+  if (activeTab === "charging") { drawMarkers(charging.stations); drawDest(); }
+}
+
+/** 找目的地附近的充電站，可篩選充電槍種類；依距離由近到遠 */
+async function searchCharging() {
+  const t = charging.target;
+  if (!t) return;
+  if (!Quota.take("charging")) { setStatus(QUOTA_MSG.charging); return; }
+  const radius = evRadius();
+  charging.type = $("ev-type").value;
+  setStatus("尋找附近充電站…");
+  $("ev-btn").disabled = true;
+  map.setCenter(t.location);
+  circle.setRadius(radius);
+  map.fitBounds(circle.getBounds(), 0);
+  const request = {
+    textQuery: "電動車充電站",
+    includedType: "electric_vehicle_charging_station",
+    useStrictTypeFiltering: true,
+    locationRestriction: circleBounds(t.location, radius),
+    fields: EV_FIELDS,
+    maxResultCount: 20,
+    language: "zh-TW",
+    region: "tw",
+  };
+  // 篩選充電槍種類：由 Google 端過濾，只回傳有這種充電槍的充電站
+  if (charging.type) request.evSearchOptions = { connectorTypes: [charging.type] };
+  try {
+    const { places } = await Place.searchByText(request);
+    // 矩形範圍再用實際距離過濾成圓形，依距離排序
+    const dist = (p) => distanceM(t.location, p.location.toJSON());
+    charging.stations = places
+      .filter((p) => p.location && p.businessStatus !== "CLOSED_PERMANENTLY" && dist(p) <= radius)
+      .sort((a, b) => dist(a) - dist(b));
+    renderCharging();
+    setStatus(charging.stations.length
+      ? `找到 ${charging.stations.length} 個充電站（範圍 ${fmtDist(radius)}，最多 20 個；今天還能找 ${Quota.left("charging")} 次）`
+      : "");
+  } catch (err) {
+    setStatus(`充電站搜尋失敗：${err.message}`);
+  } finally {
+    $("ev-btn").disabled = false;
+  }
+}
+
+/** 充電站分頁的「找充電站」：先找到目的地，再找附近充電站 */
+async function searchChargingDest(text) {
+  const target = await findDest(text);
+  if (!target) return;
+  charging.target = target;
+  charging.stations = [];
+  await searchCharging();
+}
+
+/** 用目前地圖中心找充電站（不用先搜尋地點，省一次搜尋次數） */
+function searchChargingHere() {
+  charging.target = { id: null, name: "地圖中心", address: "", location: centerLiteral(), isStore: false };
+  charging.stations = [];
+  $("ev-input").value = "";
+  searchCharging();
+}
+
 // ---------- 互動 ----------
 
 function showTab(name) {
@@ -702,12 +860,14 @@ function showTab(name) {
   $("tab-results").hidden = name !== "results";
   $("tab-favs").hidden = name !== "favs";
   $("tab-parking").hidden = name !== "parking";
+  $("tab-charging").hidden = name !== "charging";
   $("redo-btn").hidden = true;
-  // 範圍圈：停車場分頁用停車範圍，其他分頁用美食搜尋範圍
-  circle.setRadius(name === "parking" ? parkRadius() : radiusM());
+  // 範圍圈：停車場、充電站分頁用各自的範圍，其他分頁用美食搜尋範圍
+  circle.setRadius(name === "parking" ? parkRadius() : name === "charging" ? evRadius() : radiusM());
   drawDest();
   if (name === "favs") renderFavs();
   else if (name === "parking") renderParking();
+  else if (name === "charging") renderCharging();
   else drawMarkers(lastResults);
 }
 
@@ -791,6 +951,26 @@ function initControls() {
   $("park-radius").addEventListener("change", () => {
     if (activeTab === "parking") { circle.setRadius(parkRadius()); map.fitBounds(circle.getBounds(), 0); }
   });
+
+  // 充電站
+  $("ev-type").innerHTML = '<option value="">不限種類</option>'
+    + Object.entries(EV_TYPES).map(([k, v]) => `<option value="${k}">${esc(v)}</option>`).join("");
+  $("ev-type").value = EV_TYPES[localStorage.getItem(EV_TYPE_KEY)] ? localStorage.getItem(EV_TYPE_KEY) : "";
+  $("ev-type").addEventListener("change", () => localStorage.setItem(EV_TYPE_KEY, $("ev-type").value));
+  $("charging").addEventListener("click", onCardClick);
+  $("ev-form").addEventListener("submit", (e) => {
+    e.preventDefault();
+    const text = $("ev-input").value.trim();
+    $("ev-input").blur();
+    // 目的地沒變（只改範圍或充電槍種類）就不重新搜尋地點；空白且已有目的地（例如地圖中心）也直接重找
+    if (charging.target && (text === charging.target.name || (!text && !charging.target.id))) searchCharging();
+    else if (text) searchChargingDest(text);
+    else setStatus("請輸入要去的地點");
+  });
+  $("ev-here").addEventListener("click", searchChargingHere);
+  $("ev-radius").addEventListener("change", () => {
+    if (activeTab === "charging") { circle.setRadius(evRadius()); map.fitBounds(circle.getBounds(), 0); }
+  });
 }
 
 // ---------- 啟動 ----------
@@ -803,7 +983,7 @@ function showGate(msg, { loginLink = true } = {}) {
 
 async function main() {
   // 美食地圖只給登入後的本人使用（我的最愛也要用登入權杖存取雲端硬碟）
-  if (!isDevMode() && !LedgerAuth.getToken()) { showGate("請先登入 Mark的工具箱，再進入美食&停車地圖。"); return; }
+  if (!isDevMode() && !LedgerAuth.getToken()) { showGate("請先登入 Mark的工具箱，再進入地圖搜索。"); return; }
   if (!cfg.mapsApiKey) { showGate("尚未設定 Google 地圖金鑰（config.js 的 mapsApiKey）。", { loginLink: false }); return; }
 
   $("food-view").hidden = false;

@@ -117,3 +117,14 @@ button.ghost {
 .rank.park { background: #1971c2; color: #fff; }
 .pin.park { background: #1971c2; padding: 1px 7px; }
 .dest-pin { font-size: 28px; line-height: 1; filter: drop-shadow(0 1px 2px rgba(0, 0, 0, 0.4)); }
+
+/* 充電站 */
+.ev-form { flex-wrap: wrap; }
+.ev-form input { flex: 1 1 100%; }
+.ev-form select { flex: 1; }
+#ev-here { margin: 2px 2px 8px; }
+.rank.ev { background: #2b8a3e; color: #fff; }
+.pin.ev { background: #2b8a3e; }
+.ev-count { font-size: 14px; font-weight: 600; margin-top: 2px; }
+.ev-plugs { margin: 2px 0 0; padding-left: 20px; font-size: 13px; color: var(--text-2); }
+.ev-plugs li.match { color: var(--good); font-weight: 600; }
